@@ -1,6 +1,6 @@
 # SuperTray
 
-Modern minimal Windows 11 system tray icon manager built with WinUI 3 and C# (.NET 8).
+Modern minimal Windows 11 system tray icon manager built with WinUI 3 and C# (.NET 10 LTS).
 
 ## Features
 
@@ -18,11 +18,11 @@ Download either the **MSIX** or **Portable** build for your architecture (`x64` 
 ### Option 1: MSIX Package (Recommended)
 
 1. Extract `SuperTray-MSIX-<arch>.zip`.
-2. Right-click **`install-msix.ps1`** → **Run with PowerShell** (or run `.\install-msix.ps1` from PowerShell).
+2. Double-click **`install-msix.cmd`** (or run `powershell -ExecutionPolicy Bypass -File .\install-msix.ps1`).
 3. Approve the UAC prompt if asked — this imports the signing certificate (`SuperTray.cer`) into `Cert:\LocalMachine\TrustedPeople` and installs the package via `Add-AppxPackage`.
 4. Launch **SuperTray** from the Start menu.
 
-> **Why `install-msix.ps1`?**  
+> **Why `install-msix.cmd` / `install-msix.ps1`?**  
 > SuperTray declares the scoped `unvirtualizedResources` capability so it can write directly to the real Windows tray registry key (`HKCU\Control Panel\NotifyIconSettings`). Windows requires trusting the signing certificate and installing via `Add-AppxPackage` for sideloaded packages with this capability.
 
 ### Option 2: Portable Unpackaged ZIP
@@ -61,8 +61,8 @@ paired with `<rescap:Capability Name="unvirtualizedResources" />`. All other app
 ### Prerequisites
 
 - Windows 11 (or Windows 10 22H2+)
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (`8.0.x`)
-- [Visual Studio 2022](https://visualstudio.microsoft.com/) with:
+- [.NET 10 SDK (LTS)](https://dotnet.microsoft.com/download/dotnet/10.0) (`10.0.x`)
+- [Visual Studio 2022 / 2026](https://visualstudio.microsoft.com/) with:
   - **.NET desktop development** workload
   - **Windows App SDK C# templates** / Windows 11 SDK (`10.0.22621.0` / `10.0.26100.0`)
 
