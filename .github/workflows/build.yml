@@ -75,6 +75,7 @@ jobs:
           /p:Configuration=Release
           /p:Platform=${{ matrix.platform }}
           /p:RuntimeIdentifier=${{ matrix.rid }}
+          /p:SelfContained=true
           /p:WindowsAppSDKSelfContained=true
           /p:GenerateAppxPackageOnBuild=true
           /p:AppxPackageDir="${{ github.workspace }}\artifacts\msix-${{ matrix.platform }}\"
@@ -96,6 +97,7 @@ jobs:
           Copy-Item -Path $msixFile.FullName -Destination $stageDir
           Copy-Item -Path "ci-cert.cer" -Destination (Join-Path $stageDir "SuperTray.cer")
           Copy-Item -Path "scripts/install-msix.ps1" -Destination $stageDir
+          Copy-Item -Path "scripts/install-msix.cmd" -Destination $stageDir
 
       - name: Build Portable Unpackaged app (${{ matrix.platform }})
         run: >

@@ -17,20 +17,25 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+        UnhandledException += OnUnhandledException;
     }
 
     public static MainWindow? CurrentMainWindow => (Current as App)?._mainWindow;
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
+        bool launchedFromStartupTask = false;
+
         try
         {
             AppInstance currentInstance = AppInstance.GetCurrent();
+            AppActivationArguments activationArgs = currentInstance.GetActivatedEventArgs();
+            launchedFromStartupTask = activationArgs.Kind == ExtendedActivationKind.StartupTask;
+
             AppInstance registered = AppInstance.FindOrRegisterForKey(SingleInstanceKey);
 
             if (!registered.IsCurrent)
             {
-                AppActivationArguments activationArgs = currentInstance.GetActivatedEventArgs();
                 await Task.Run(async () =>
                 {
                     await registered.RedirectActivationToAsync(activationArgs);
@@ -42,22 +47,58 @@ public partial class App : Application
             _registeredInstance = registered;
             _registeredInstance.Activated += OnAppInstanceActivated;
         }
-        catch
+        catch (Exception ex)
         {
-            // Continue startup if AppLifecycle single-instance registration is unavailable.
+            LogStartupDiagnostic("Single-instance registration skipped", ex);
         }
 
-        bool startMinimized = ShouldStartMinimized(args);
-
-        var viewModel = new MainViewModel();
-        _mainWindow = new MainWindow(viewModel);
-
-        await _mainWindow.InitializeAsync();
-        _mainWindow.EnsureTrayIconCreated();
-
-        if (!startMinimized || !viewModel.BackgroundModeEnabled)
+        try
         {
-            _mainWindow.Activate();
+            bool startMinimized = launchedFromStartupTask || ShouldStartMinimized(args);
+
+            var viewModel = new MainViewModel();
+            _mainWindow = new MainWindow(viewModel);
+
+            // Show the window immediately on normal launch so users never wait on async initialization.
+            if (!startMinimized)
+            {
+                _mainWindow.Activate();
+            }
+
+            await _mainWindow.InitializeAsync();
+            _mainWindow.EnsureTrayIconCreated();
+
+            if (startMinimized && !viewModel.BackgroundModeEnabled)
+            {
+                _mainWindow.Activate();
+            }
+        }
+        catch (Exception ex)
+        {
+            LogStartupDiagnostic("Unhandled startup exception", ex);
+        }
+    }
+
+    private void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
+    {
+        LogStartupDiagnostic("Unhandled UI exception", e.Exception);
+    }
+
+    private static void LogStartupDiagnostic(string context, Exception ex)
+    {
+        try
+        {
+            string logDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "SuperTray");
+            Directory.CreateDirectory(logDir);
+            string logPath = Path.Combine(logDir, "crash.log");
+            string entry = $"[{DateTimeOffset.Now:O}] {context}{Environment.NewLine}{ex}{Environment.NewLine}{Environment.NewLine}";
+            File.AppendAllText(logPath, entry);
+        }
+        catch
+        {
+            // Never throw while logging diagnostics.
         }
     }
 
