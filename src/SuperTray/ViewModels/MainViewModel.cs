@@ -28,6 +28,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private readonly RegistryWatcherService _registryWatcher;
     private readonly WindowsIconLoader _iconLoader;
     private readonly StartupRegistrationService _startupRegistrationService;
+    private readonly AppUpdateService _updateService;
 
     private readonly SemaphoreSlim _operationLock = new(1, 1);
     private readonly Dictionary<string, TrayIconItemViewModel> _itemViewModelsBySubKey = new(StringComparer.OrdinalIgnoreCase);
@@ -36,6 +37,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private AppSettings _settings = new();
     private List<TrayIconEntry> _allEntries = new();
     private CancellationTokenSource? _iconLoadCts;
+    private CancellationTokenSource? _updateTimerCts;
     private bool _suppressFilterRefresh;
     private bool _isInitialized;
     private bool _disposed;
@@ -116,6 +118,44 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private int _autoBackupCount;
 
+    [ObservableProperty]
+    private bool _autoCheckUpdatesEnabled = true;
+
+    [ObservableProperty]
+    private string _currentVersionText = string.Empty;
+
+    [ObservableProperty]
+    private string _lastUpdateCheckText = "Never";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCheckForUpdates))]
+    private bool _isCheckingForUpdates;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCheckForUpdates))]
+    [NotifyPropertyChangedFor(nameof(CanInstallUpdate))]
+    private bool _isDownloadingUpdate;
+
+    [ObservableProperty]
+    private double _updateDownloadProgress;
+
+    [ObservableProperty]
+    private bool _isUpdateBannerOpen;
+
+    [ObservableProperty]
+    private string _updateBannerTitle = string.Empty;
+
+    [ObservableProperty]
+    private string _updateBannerMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _updateStatusSummary = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAvailableUpdate))]
+    [NotifyPropertyChangedFor(nameof(CanInstallUpdate))]
+    private UpdateCheckResult? _availableUpdate;
+
     public MainViewModel()
         : this(
             new WindowsRegistryTrayStore(),
@@ -125,7 +165,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             new WindowsProcessInspector(),
             new RegistryWatcherService(),
             new WindowsIconLoader(),
-            new StartupRegistrationService())
+            new StartupRegistrationService(),
+            new AppUpdateService())
     {
     }
 
@@ -137,7 +178,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         IProcessInspector processInspector,
         RegistryWatcherService registryWatcher,
         WindowsIconLoader iconLoader,
-        StartupRegistrationService startupRegistrationService)
+        StartupRegistrationService startupRegistrationService,
+        AppUpdateService? updateService = null)
     {
         _registryStore = registryStore ?? throw new ArgumentNullException(nameof(registryStore));
         _settingsStore = settingsStore ?? throw new ArgumentNullException(nameof(settingsStore));
@@ -147,6 +189,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _registryWatcher = registryWatcher ?? throw new ArgumentNullException(nameof(registryWatcher));
         _iconLoader = iconLoader ?? throw new ArgumentNullException(nameof(iconLoader));
         _startupRegistrationService = startupRegistrationService ?? throw new ArgumentNullException(nameof(startupRegistrationService));
+        _updateService = updateService ?? new AppUpdateService();
+
+        _currentVersionText = _updateService.CurrentVersionDisplay;
+        _updateStatusSummary = $"Current version {_currentVersionText}";
 
         _pathResolver = new KnownFolderPathResolver(knownFolderResolver);
         var classifier = new StaleEntryClassifier(_pathResolver, fileSystemProbe);
@@ -176,12 +222,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     public event EventHandler<bool>? BackgroundModeChanged;
 
+    /// <summary>
+    /// Raised when a portable update has been staged and the application must exit so files can be swapped.
+    /// </summary>
+    public event EventHandler? PortableUpdateExitRequested;
+
     public ObservableCollection<TrayIconItemViewModel> FilteredItems { get; } = new();
 
     public IAsyncRelayCommand RefreshCommand { get; }
 
     public bool HasStaleEntries => StaleCount > 0;
     public bool HasFilteredEntries => FilteredItems.Count > 0;
+    public bool HasAvailableUpdate => AvailableUpdate is { IsUpdateAvailable: true };
+    public bool CanCheckForUpdates => !IsCheckingForUpdates && !IsDownloadingUpdate;
+    public bool CanInstallUpdate => HasAvailableUpdate && !IsDownloadingUpdate;
 
     /// <summary>
     /// Initializes settings, startup state, initial catalog, first-run known subkeys, and live registry watching.
@@ -231,6 +285,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _registryWatcher.RegistryChanged += OnRegistryChanged;
         _registryWatcher.Start();
         _isInitialized = true;
+
+        StartScheduledUpdateCheckLoop();
     }
 
     /// <summary>
@@ -721,8 +777,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _settings.NewIconDefaultPolicy = NewIconDefaultPolicy;
         _settings.AutoCleanStaleEnabled = AutoCleanStaleEnabled;
         _settings.Theme = ThemePreference;
+        _settings.AutoCheckUpdatesEnabled = AutoCheckUpdatesEnabled;
 
         _settingsStore.Save(_settings);
+        LastUpdateCheckText = FormatLastUpdateCheck(_settings.LastUpdateCheckUtc);
         UpdateGuardStatusText();
 
         if (previousTheme != ThemePreference)
@@ -739,6 +797,198 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             _ = RefreshCoreAsync(clearIconCache: false, evaluateRulesIfActive: true);
         }
+    }
+
+    [RelayCommand]
+    public Task CheckForUpdatesAsync() => CheckForUpdatesCoreAsync(isManual: true);
+
+    /// <summary>
+    /// Checks GitHub Releases for a newer version of SuperTray and updates banner/status properties.
+    /// </summary>
+    public async Task<UpdateCheckResult?> CheckForUpdatesCoreAsync(bool isManual, CancellationToken cancellationToken = default)
+    {
+        if (_disposed || IsCheckingForUpdates || IsDownloadingUpdate)
+        {
+            return null;
+        }
+
+        if (!isManual && !GitHubReleaseParser.ShouldRunScheduledCheck(_settings, DateTimeOffset.UtcNow))
+        {
+            return null;
+        }
+
+        IsCheckingForUpdates = true;
+        try
+        {
+            using var linkedCts = _updateTimerCts is not null
+                ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _updateTimerCts.Token)
+                : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+
+            UpdateCheckResult result = await _updateService.CheckForUpdatesAsync(linkedCts.Token);
+            if (_disposed)
+            {
+                return result;
+            }
+
+            _settings.LastUpdateCheckUtc = DateTimeOffset.UtcNow;
+            LastUpdateCheckText = FormatLastUpdateCheck(_settings.LastUpdateCheckUtc);
+            _settingsStore.Save(_settings);
+
+            if (result.IsUpdateAvailable)
+            {
+                AvailableUpdate = result;
+                UpdateBannerTitle = $"SuperTray {result.LatestTag} is available";
+                UpdateBannerMessage = $"You are on {CurrentVersionText}. Click Update Now to download and install.";
+                UpdateStatusSummary = $"{result.LatestTag} available";
+
+                if (isManual || !string.Equals(_settings.SkippedUpdateVersion, result.LatestTag, StringComparison.OrdinalIgnoreCase))
+                {
+                    IsUpdateBannerOpen = true;
+                }
+            }
+            else if (result.NoReleasesPublished)
+            {
+                AvailableUpdate = null;
+                IsUpdateBannerOpen = false;
+                UpdateStatusSummary = $"Up to date ({CurrentVersionText})";
+
+                if (isManual)
+                {
+                    SetStatus($"No published GitHub Releases yet. You are running {CurrentVersionText}.", isError: false);
+                }
+            }
+            else if (!string.IsNullOrWhiteSpace(result.ErrorMessage))
+            {
+                UpdateStatusSummary = "Update check failed";
+
+                if (isManual)
+                {
+                    SetStatus($"Update check failed: {result.ErrorMessage}", isError: true);
+                }
+            }
+            else
+            {
+                AvailableUpdate = null;
+                IsUpdateBannerOpen = false;
+                UpdateStatusSummary = $"Up to date ({CurrentVersionText})";
+
+                if (isManual)
+                {
+                    SetStatus($"SuperTray {CurrentVersionText} is up to date.", isError: false);
+                }
+            }
+
+            return result;
+        }
+        finally
+        {
+            IsCheckingForUpdates = false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task InstallAvailableUpdateAsync()
+    {
+        if (AvailableUpdate is null || !AvailableUpdate.IsUpdateAvailable || IsDownloadingUpdate)
+        {
+            return;
+        }
+
+        IsDownloadingUpdate = true;
+        UpdateDownloadProgress = 0;
+        UpdateBannerMessage = "Downloading update...";
+        IsUpdateBannerOpen = true;
+
+        var progress = new Progress<double>(percent =>
+        {
+            void ApplyProgress()
+            {
+                UpdateDownloadProgress = percent;
+                UpdateBannerMessage = percent >= 100.0
+                    ? "Verifying and extracting update..."
+                    : $"Downloading update... {percent:0}%";
+            }
+
+            if (_dispatcherQueue is not null && !_dispatcherQueue.HasThreadAccess)
+            {
+                _dispatcherQueue.TryEnqueue(ApplyProgress);
+            }
+            else
+            {
+                ApplyProgress();
+            }
+        });
+
+        try
+        {
+            CancellationToken token = _updateTimerCts?.Token ?? CancellationToken.None;
+            (bool launched, bool shouldExitForPortableSwap, string? errorMessage) =
+                await _updateService.DownloadAndApplyUpdateAsync(AvailableUpdate, progress, token);
+
+            if (!launched)
+            {
+                string message = errorMessage ?? "Failed to install the update.";
+                SetStatus(message, isError: true);
+                UpdateBannerMessage = message;
+                IsDownloadingUpdate = false;
+                return;
+            }
+
+            if (shouldExitForPortableSwap)
+            {
+                UpdateBannerMessage = "Applying portable update and restarting...";
+                IsDownloadingUpdate = false;
+                PortableUpdateExitRequested?.Invoke(this, EventArgs.Empty);
+            }
+            else
+            {
+                UpdateBannerMessage = "Installer launched — SuperTray will restart once updated.";
+                IsDownloadingUpdate = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Failed to install update: {ex.Message}", isError: true);
+            UpdateBannerMessage = ex.Message;
+            IsDownloadingUpdate = false;
+        }
+    }
+
+    [RelayCommand]
+    public void OpenAvailableReleaseNotes()
+    {
+        string? url = AvailableUpdate?.ReleasePageUrl;
+        if (string.IsNullOrWhiteSpace(url) ||
+            !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+        {
+            SetStatus("Release notes URL is not available.", isError: true);
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri)
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Could not open release notes: {ex.Message}", isError: true);
+        }
+    }
+
+    [RelayCommand]
+    public void SkipAvailableUpdate()
+    {
+        if (AvailableUpdate is not null && !string.IsNullOrWhiteSpace(AvailableUpdate.LatestTag))
+        {
+            _settings.SkippedUpdateVersion = AvailableUpdate.LatestTag;
+            _settingsStore.Save(_settings);
+        }
+
+        IsUpdateBannerOpen = false;
     }
 
     partial void OnSearchQueryChanged(string value)
@@ -1098,12 +1348,100 @@ public partial class MainViewModel : ObservableObject, IDisposable
             AutoCleanStaleEnabled = settings.AutoCleanStaleEnabled;
             ThemePreference = settings.Theme;
             SavedRuleCount = settings.VisibilityRules.Count;
+            AutoCheckUpdatesEnabled = settings.AutoCheckUpdatesEnabled;
+            LastUpdateCheckText = FormatLastUpdateCheck(settings.LastUpdateCheckUtc);
             UpdateGuardStatusText();
         }
         finally
         {
             _suppressFilterRefresh = false;
         }
+    }
+
+    private void StartScheduledUpdateCheckLoop()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _updateTimerCts?.Cancel();
+        _updateTimerCts?.Dispose();
+        _updateTimerCts = new CancellationTokenSource();
+        _ = RunScheduledUpdateCheckLoopAsync(_updateTimerCts.Token);
+    }
+
+    private async Task RunScheduledUpdateCheckLoopAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken).ConfigureAwait(false);
+
+            if (!cancellationToken.IsCancellationRequested &&
+                GitHubReleaseParser.ShouldRunScheduledCheck(_settings, DateTimeOffset.UtcNow))
+            {
+                await InvokeCheckForUpdatesOnDispatcherAsync(isManual: false, cancellationToken).ConfigureAwait(false);
+            }
+
+            using var timer = new PeriodicTimer(TimeSpan.FromHours(1));
+            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (GitHubReleaseParser.ShouldRunScheduledCheck(_settings, DateTimeOffset.UtcNow))
+                {
+                    await InvokeCheckForUpdatesOnDispatcherAsync(isManual: false, cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected when the ViewModel is disposed.
+        }
+        catch
+        {
+            // Prevent unobserved background timer exceptions.
+        }
+    }
+
+    private Task InvokeCheckForUpdatesOnDispatcherAsync(bool isManual, CancellationToken cancellationToken)
+    {
+        if (_disposed || cancellationToken.IsCancellationRequested || _dispatcherQueue is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool enqueued = _dispatcherQueue.TryEnqueue(async () =>
+        {
+            try
+            {
+                if (!_disposed && !cancellationToken.IsCancellationRequested)
+                {
+                    await CheckForUpdatesCoreAsync(isManual, cancellationToken);
+                }
+            }
+            catch
+            {
+                // CheckForUpdatesCoreAsync reports errors cleanly.
+            }
+            finally
+            {
+                tcs.TrySetResult();
+            }
+        });
+
+        if (!enqueued)
+        {
+            tcs.TrySetResult();
+        }
+
+        return tcs.Task;
+    }
+
+    private static string FormatLastUpdateCheck(DateTimeOffset? lastCheckUtc)
+    {
+        return lastCheckUtc.HasValue
+            ? lastCheckUtc.Value.ToLocalTime().ToString("g")
+            : "Never";
     }
 
     private void UpdateGuardStatusText()
@@ -1163,6 +1501,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _iconLoadCts?.Cancel();
         _iconLoadCts?.Dispose();
         _iconLoadCts = null;
+
+        _updateTimerCts?.Cancel();
+        _updateTimerCts?.Dispose();
+        _updateTimerCts = null;
+
+        _updateService.Dispose();
 
         foreach (TrayIconItemViewModel vm in _itemViewModelsBySubKey.Values)
         {

@@ -251,6 +251,99 @@
                 </Border>
             </StackPanel>
 
+            <!-- Updates -->
+            <StackPanel Spacing="8">
+                <TextBlock
+                    FontSize="12"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="UPDATES" />
+
+                <Border
+                    Padding="14,12"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock FontSize="13.5" FontWeight="Medium">
+                                    <Run Text="SuperTray " /><Run Text="{x:Bind ViewModel.CurrentVersionText, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="{x:Bind ViewModel.UpdateStatusSummary, Mode=OneWay}"
+                                    Visibility="{x:Bind ViewModel.UpdateStatusSummary, Mode=OneWay, Converter={StaticResource StringNotEmptyToVisibilityConverter}}" />
+                                <TextBlock
+                                    FontSize="11.5"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}">
+                                    <Run Text="Last checked: " /><Run Text="{x:Bind ViewModel.LastUpdateCheckText, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                            <ProgressRing
+                                Grid.Column="1"
+                                Width="20"
+                                Height="20"
+                                VerticalAlignment="Center"
+                                IsActive="{x:Bind ViewModel.IsCheckingForUpdates, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.IsCheckingForUpdates, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        </Grid>
+
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock FontSize="13.5" FontWeight="Medium" Text="Check for updates daily" />
+                                <TextBlock
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="Automatically check GitHub Releases once every 24 hours."
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                MinWidth="0"
+                                IsOn="{x:Bind ViewModel.AutoCheckUpdatesEnabled, Mode=TwoWay}"
+                                OffContent=""
+                                OnContent=""
+                                Toggled="SettingToggle_Toggled"
+                                VerticalAlignment="Center" />
+                        </Grid>
+
+                        <ProgressBar
+                            Maximum="100"
+                            Minimum="0"
+                            Value="{x:Bind ViewModel.UpdateDownloadProgress, Mode=OneWay}"
+                            Visibility="{x:Bind ViewModel.IsDownloadingUpdate, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button
+                                Padding="12,5"
+                                Command="{x:Bind ViewModel.CheckForUpdatesCommand}"
+                                Content="Check Now"
+                                FontSize="12"
+                                IsEnabled="{x:Bind ViewModel.CanCheckForUpdates, Mode=OneWay}" />
+                            <Button
+                                Padding="12,5"
+                                Command="{x:Bind ViewModel.InstallAvailableUpdateCommand}"
+                                Content="Update Now"
+                                FontSize="12"
+                                IsEnabled="{x:Bind ViewModel.CanInstallUpdate, Mode=OneWay}"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Visibility="{x:Bind ViewModel.HasAvailableUpdate, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            <Button
+                                Padding="12,5"
+                                Command="{x:Bind ViewModel.OpenAvailableReleaseNotesCommand}"
+                                Content="Release Notes"
+                                FontSize="12"
+                                Visibility="{x:Bind ViewModel.HasAvailableUpdate, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
         </StackPanel>
     </ScrollViewer>
 </ContentDialog>

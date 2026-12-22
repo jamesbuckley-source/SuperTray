@@ -34,6 +34,11 @@
                             <FontIcon Glyph="&#xE83D;" />
                         </MenuFlyoutItem.Icon>
                     </MenuFlyoutItem>
+                    <MenuFlyoutItem Command="{x:Bind CheckForUpdatesFromTrayCommand}" Text="Check for Updates">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE895;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
                     <MenuFlyoutSeparator />
                     <MenuFlyoutItem Command="{x:Bind ExitApplicationCommand}" Text="Exit SuperTray">
                         <MenuFlyoutItem.Icon>
@@ -324,6 +329,45 @@
                     IsOpen="{x:Bind ViewModel.IsStatusOpen, Mode=TwoWay}"
                     Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
                     Severity="{x:Bind ViewModel.IsStatusError, Mode=OneWay, Converter={StaticResource InfoBarSeverityConverter}}" />
+
+                <!-- Update Available Banner -->
+                <InfoBar
+                    Margin="0,8,0,0"
+                    CloseButtonClick="UpdateInfoBar_CloseButtonClick"
+                    IsClosable="True"
+                    IsOpen="{x:Bind ViewModel.IsUpdateBannerOpen, Mode=TwoWay}"
+                    Message="{x:Bind ViewModel.UpdateBannerMessage, Mode=OneWay}"
+                    Severity="Informational"
+                    Title="{x:Bind ViewModel.UpdateBannerTitle, Mode=OneWay}">
+                    <InfoBar.ActionButton>
+                        <Button
+                            Command="{x:Bind ViewModel.InstallAvailableUpdateCommand}"
+                            Content="Update Now"
+                            IsEnabled="{x:Bind ViewModel.CanInstallUpdate, Mode=OneWay}"
+                            Style="{StaticResource AccentButtonStyle}" />
+                    </InfoBar.ActionButton>
+                    <InfoBar.Content>
+                        <StackPanel Margin="0,0,0,8" Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button
+                                    Padding="10,4"
+                                    Command="{x:Bind ViewModel.OpenAvailableReleaseNotesCommand}"
+                                    Content="Release Notes"
+                                    FontSize="12" />
+                                <Button
+                                    Padding="10,4"
+                                    Command="{x:Bind ViewModel.SkipAvailableUpdateCommand}"
+                                    Content="Skip Version"
+                                    FontSize="12" />
+                            </StackPanel>
+                            <ProgressBar
+                                Maximum="100"
+                                Minimum="0"
+                                Value="{x:Bind ViewModel.UpdateDownloadProgress, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.IsDownloadingUpdate, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        </StackPanel>
+                    </InfoBar.Content>
+                </InfoBar>
             </StackPanel>
         </Border>
 
