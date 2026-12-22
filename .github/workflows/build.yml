@@ -1,0 +1,129 @@
+name: Build and Test SuperTray
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Run Core Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Run unit tests
+        run: dotnet test tests/SuperTray.Tests/SuperTray.Tests.csproj --configuration Release --verbosity normal
+
+  build:
+    name: Build Windows (${{ matrix.platform }})
+    needs: test
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: x64
+            rid: win-x64
+          - platform: ARM64
+            rid: win-arm64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Generate CI self-signed signing certificate
+        shell: pwsh
+        run: |
+          $cert = New-SelfSignedCertificate `
+            -Type Custom `
+            -Subject "CN=SuperTray" `
+            -KeyUsage DigitalSignature `
+            -FriendlyName "SuperTray CI Signing" `
+            -CertStoreLocation "Cert:\CurrentUser\My" `
+            -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+
+          Export-Certificate -Cert $cert -FilePath "ci-cert.cer" | Out-Null
+          "CERT_THUMBPRINT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Restore MSIX dependencies (${{ matrix.platform }})
+        run: >
+          dotnet restore src/SuperTray/SuperTray.csproj
+          -r ${{ matrix.rid }}
+          -p:Platform=${{ matrix.platform }}
+
+      - name: Build MSIX package (${{ matrix.platform }})
+        run: >
+          msbuild src/SuperTray/SuperTray.csproj
+          /t:Build
+          /p:Configuration=Release
+          /p:Platform=${{ matrix.platform }}
+          /p:RuntimeIdentifier=${{ matrix.rid }}
+          /p:WindowsAppSDKSelfContained=true
+          /p:GenerateAppxPackageOnBuild=true
+          /p:AppxPackageDir="${{ github.workspace }}\artifacts\msix-${{ matrix.platform }}\"
+          /p:AppxPackageSigningEnabled=true
+          /p:PackageCertificateThumbprint="${{ env.CERT_THUMBPRINT }}"
+          /p:UapAppxPackageBuildMode=SideloadOnly
+
+      - name: Stage MSIX artifact (${{ matrix.platform }})
+        shell: pwsh
+        run: |
+          $stageDir = "artifacts/SuperTray-MSIX-${{ matrix.platform }}"
+          New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
+
+          $msixFile = Get-ChildItem -Path "artifacts/msix-${{ matrix.platform }}" -Filter "*.msix" -Recurse | Select-Object -First 1
+          if (-not $msixFile) {
+            throw "Built MSIX package not found under artifacts/msix-${{ matrix.platform }}"
+          }
+
+          Copy-Item -Path $msixFile.FullName -Destination $stageDir
+          Copy-Item -Path "ci-cert.cer" -Destination (Join-Path $stageDir "SuperTray.cer")
+          Copy-Item -Path "scripts/install-msix.ps1" -Destination $stageDir
+
+      - name: Build Portable Unpackaged app (${{ matrix.platform }})
+        run: >
+          dotnet publish src/SuperTray/SuperTray.csproj
+          -c Release
+          -r ${{ matrix.rid }}
+          -p:Platform=${{ matrix.platform }}
+          -p:WindowsPackageType=None
+          -p:WindowsAppSDKSelfContained=true
+          -p:SelfContained=true
+          -o artifacts/SuperTray-Portable-${{ matrix.platform }}
+
+      - name: Zip Portable Unpackaged artifact (${{ matrix.platform }})
+        shell: pwsh
+        run: |
+          Compress-Archive `
+            -Path "artifacts/SuperTray-Portable-${{ matrix.platform }}/*" `
+            -DestinationPath "artifacts/SuperTray-Portable-${{ matrix.platform }}.zip" `
+            -Force
+
+      - name: Upload MSIX artifact (${{ matrix.platform }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: SuperTray-MSIX-${{ matrix.platform }}
+          path: artifacts/SuperTray-MSIX-${{ matrix.platform }}
+
+      - name: Upload Portable ZIP artifact (${{ matrix.platform }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: SuperTray-Portable-${{ matrix.platform }}
+          path: artifacts/SuperTray-Portable-${{ matrix.platform }}.zip
