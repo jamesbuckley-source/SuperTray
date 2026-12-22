@@ -1,0 +1,731 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="SuperTray.Views.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:tb="using:H.NotifyIcon"
+    xmlns:vm="using:SuperTray.ViewModels">
+
+    <Grid x:Name="RootGrid" RowDefinitions="Auto,Auto,*">
+
+        <!-- System Tray Icon -->
+        <tb:TaskbarIcon
+            x:Name="TrayIcon"
+            ContextMenuMode="SecondWindow"
+            DoubleClickCommand="{x:Bind RestoreWindowCommand}"
+            LeftClickCommand="{x:Bind RestoreWindowCommand}"
+            NoLeftClickDelay="True"
+            ToolTipText="SuperTray"
+            Visibility="Visible">
+            <tb:TaskbarIcon.ContextFlyout>
+                <MenuFlyout>
+                    <MenuFlyoutItem Command="{x:Bind RestoreWindowCommand}" Text="Open SuperTray">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE8A7;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Command="{x:Bind CleanStaleFromTrayCommand}" Text="Clean Stale Entries (Safe)">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xEA99;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Command="{x:Bind ToggleBackgroundGuardCommand}" Text="Toggle Background Guard">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE83D;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem Command="{x:Bind ExitApplicationCommand}" Text="Exit SuperTray">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE7E8;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                </MenuFlyout>
+            </tb:TaskbarIcon.ContextFlyout>
+        </tb:TaskbarIcon>
+
+        <!-- Custom 36px Draggable Titlebar -->
+        <Grid
+            x:Name="AppTitleBar"
+            Grid.Row="0"
+            Height="36"
+            Padding="16,0,148,0"
+            Background="Transparent">
+            <StackPanel
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Image
+                    x:Name="TitleBarIconImage"
+                    Width="18"
+                    Height="18"
+                    VerticalAlignment="Center"
+                    Stretch="Uniform" />
+                <TextBlock
+                    VerticalAlignment="Center"
+                    FontSize="13"
+                    FontWeight="SemiBold"
+                    Text="SuperTray" />
+                <Border
+                    Padding="6,1"
+                    VerticalAlignment="Center"
+                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="4">
+                    <TextBlock
+                        FontSize="10.5"
+                        FontWeight="Medium"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="{x:Bind ViewModel.PackageModeLabel, Mode=OneWay}" />
+                </Border>
+                <Border
+                    Padding="7,2"
+                    VerticalAlignment="Center"
+                    Background="#1A22C55E"
+                    BorderBrush="#4022C55E"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Visibility="{x:Bind ViewModel.BackgroundModeEnabled, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <Ellipse
+                            Width="6"
+                            Height="6"
+                            VerticalAlignment="Center"
+                            Fill="#22C55E" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontSize="10.5"
+                            FontWeight="SemiBold"
+                            Foreground="#22C55E"
+                            Text="{x:Bind ViewModel.GuardStatusText, Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+
+        <!-- Sticky Search, Filters & Actions Bar -->
+        <Border
+            Grid.Row="1"
+            Padding="20,6,20,10"
+            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+            BorderThickness="0,0,0,1">
+            <StackPanel Spacing="0">
+                <!-- Search + Primary Actions Row -->
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <Grid Grid.Column="0">
+                        <TextBox
+                            x:Name="SearchBox"
+                            MinHeight="34"
+                            Padding="34,7,32,7"
+                            VerticalAlignment="Center"
+                            CornerRadius="8"
+                            PlaceholderText="Search apps, .exe names, paths, or tooltips..."
+                            Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <FontIcon
+                            Margin="11,0,0,0"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            FontSize="13"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Glyph="&#xE721;"
+                            IsHitTestVisible="False" />
+                        <Button
+                            Margin="0,0,4,0"
+                            Padding="6"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Click="ClearSearch_Click"
+                            CornerRadius="6"
+                            ToolTipService.ToolTip="Clear search"
+                            Visibility="{x:Bind ViewModel.SearchQuery, Mode=OneWay, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
+                            <FontIcon FontSize="11" Glyph="&#xE711;" />
+                        </Button>
+                    </Grid>
+
+                    <StackPanel
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="4">
+                        <Button
+                            Command="{x:Bind ViewModel.RefreshCommand}"
+                            Style="{StaticResource SubtleIconButtonStyle}"
+                            ToolTipService.ToolTip="Refresh tray icons">
+                            <FontIcon FontSize="14" Glyph="&#xE72C;" />
+                        </Button>
+
+                        <Button
+                            Style="{StaticResource SubtleIconButtonStyle}"
+                            ToolTipService.ToolTip="Backup &amp; Restore">
+                            <FontIcon FontSize="14" Glyph="&#xE74E;" />
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuFlyoutItem Click="ExportBackup_Click" Text="Export JSON Backup...">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE792;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Click="ImportBackup_Click" Text="Import &amp; Restore JSON...">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE8E5;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Click="RestoreLatestBackup_Click" Text="Restore Latest Auto-Backup">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE81C;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem Click="OpenBackupsFolder_Click" Text="Open Backups Folder">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE8B7;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+
+                        <Button
+                            Click="OpenSettings_Click"
+                            Style="{StaticResource SubtleIconButtonStyle}"
+                            ToolTipService.ToolTip="Settings">
+                            <FontIcon FontSize="14" Glyph="&#xE713;" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Filter Pills + Sort & Bulk Row -->
+                <Grid Margin="0,10,0,0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <ScrollViewer
+                        Grid.Column="0"
+                        HorizontalScrollBarVisibility="Auto"
+                        HorizontalScrollMode="Auto"
+                        VerticalScrollBarVisibility="Disabled"
+                        VerticalScrollMode="Disabled">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <RadioButton
+                                Command="{x:Bind ViewModel.SelectAllFilterCommand}"
+                                GroupName="TrayFilter"
+                                IsChecked="{x:Bind ViewModel.SelectedFilter, Mode=OneWay, Converter={StaticResource FilterEqualsConverter}, ConverterParameter=All}"
+                                Style="{StaticResource FilterPillRadioButtonStyle}">
+                                <TextBlock>
+                                    <Run Text="All (" /><Run Text="{x:Bind ViewModel.AllCount, Mode=OneWay}" /><Run Text=")" />
+                                </TextBlock>
+                            </RadioButton>
+
+                            <RadioButton
+                                Command="{x:Bind ViewModel.SelectShownFilterCommand}"
+                                GroupName="TrayFilter"
+                                IsChecked="{x:Bind ViewModel.SelectedFilter, Mode=OneWay, Converter={StaticResource FilterEqualsConverter}, ConverterParameter=Shown}"
+                                Style="{StaticResource FilterPillRadioButtonStyle}">
+                                <TextBlock>
+                                    <Run Text="Shown (" /><Run Text="{x:Bind ViewModel.ShownCount, Mode=OneWay}" /><Run Text=")" />
+                                </TextBlock>
+                            </RadioButton>
+
+                            <RadioButton
+                                Command="{x:Bind ViewModel.SelectHiddenFilterCommand}"
+                                GroupName="TrayFilter"
+                                IsChecked="{x:Bind ViewModel.SelectedFilter, Mode=OneWay, Converter={StaticResource FilterEqualsConverter}, ConverterParameter=Hidden}"
+                                Style="{StaticResource FilterPillRadioButtonStyle}">
+                                <TextBlock>
+                                    <Run Text="Hidden (" /><Run Text="{x:Bind ViewModel.HiddenCount, Mode=OneWay}" /><Run Text=")" />
+                                </TextBlock>
+                            </RadioButton>
+
+                            <RadioButton
+                                Command="{x:Bind ViewModel.SelectRunningFilterCommand}"
+                                GroupName="TrayFilter"
+                                IsChecked="{x:Bind ViewModel.SelectedFilter, Mode=OneWay, Converter={StaticResource FilterEqualsConverter}, ConverterParameter=Running}"
+                                Style="{StaticResource FilterPillRadioButtonStyle}">
+                                <TextBlock>
+                                    <Run Text="Running (" /><Run Text="{x:Bind ViewModel.RunningCount, Mode=OneWay}" /><Run Text=")" />
+                                </TextBlock>
+                            </RadioButton>
+
+                            <RadioButton
+                                Command="{x:Bind ViewModel.SelectStaleFilterCommand}"
+                                GroupName="TrayFilter"
+                                IsChecked="{x:Bind ViewModel.SelectedFilter, Mode=OneWay, Converter={StaticResource FilterEqualsConverter}, ConverterParameter=Stale}"
+                                Style="{StaticResource FilterPillRadioButtonStyle}">
+                                <TextBlock>
+                                    <Run Text="Stale (" /><Run Text="{x:Bind ViewModel.StaleCount, Mode=OneWay}" /><Run Text=")" />
+                                </TextBlock>
+                            </RadioButton>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <StackPanel
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="6">
+                        <ComboBox
+                            x:Name="SortComboBox"
+                            MinWidth="122"
+                            CornerRadius="6"
+                            FontSize="12"
+                            SelectionChanged="SortComboBox_SelectionChanged"
+                            ToolTipService.ToolTip="Sort order">
+                            <ComboBoxItem Content="Name A–Z" IsSelected="True" Tag="AppNameAsc" />
+                            <ComboBoxItem Content="Shown first" Tag="ShownFirst" />
+                            <ComboBoxItem Content="Running first" Tag="RunningFirst" />
+                            <ComboBoxItem Content="Exe A–Z" Tag="ExeNameAsc" />
+                        </ComboBox>
+
+                        <DropDownButton
+                            Padding="10,5"
+                            Content="Bulk"
+                            CornerRadius="6"
+                            FontSize="12">
+                            <DropDownButton.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuFlyoutItem Command="{x:Bind ViewModel.ShowAllFilteredCommand}" Text="Show All Filtered">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE890;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Command="{x:Bind ViewModel.HideAllFilteredCommand}" Text="Hide All Filtered">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xED1A;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem
+                                        Click="CleanStaleEntries_Click"
+                                        IsEnabled="{x:Bind ViewModel.HasStaleEntries, Mode=OneWay}"
+                                        Text="Clean Stale Entries (Safe)">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xEA99;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Thin Loading Indicator -->
+                <ProgressBar
+                    Height="2"
+                    MinHeight="2"
+                    Margin="0,8,0,0"
+                    IsIndeterminate="True"
+                    Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                <!-- Slim Dismissible Status InfoBar -->
+                <InfoBar
+                    Margin="0,8,0,0"
+                    IsClosable="True"
+                    IsOpen="{x:Bind ViewModel.IsStatusOpen, Mode=TwoWay}"
+                    Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+                    Severity="{x:Bind ViewModel.IsStatusError, Mode=OneWay, Converter={StaticResource InfoBarSeverityConverter}}" />
+            </StackPanel>
+        </Border>
+
+        <!-- Main Tray Icon Card List -->
+        <Grid Grid.Row="2">
+            <ListView
+                x:Name="IconsListView"
+                Padding="20,12,20,20"
+                IsItemClickEnabled="False"
+                ItemsSource="{x:Bind ViewModel.FilteredItems, Mode=OneWay}"
+                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                SelectionMode="None"
+                Visibility="{x:Bind ViewModel.HasFilteredEntries, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Margin" Value="0,0,0,6" />
+                        <Setter Property="MinHeight" Value="0" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListViewItem">
+                                    <ContentPresenter
+                                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                        Content="{TemplateBinding Content}"
+                                        ContentTemplate="{TemplateBinding ContentTemplate}"
+                                        ContentTransitions="{TemplateBinding ContentTransitions}" />
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListView.ItemContainerStyle>
+
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TrayIconItemViewModel">
+                        <Border
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <Border.ContextFlyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem
+                                        Click="ContextToggleVisibility_Click"
+                                        Tag="{x:Bind}"
+                                        Text="Toggle Show / Hide">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE8AB;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem
+                                        Click="ContextPinShown_Click"
+                                        Tag="{x:Bind}"
+                                        Text="Pin Always Shown">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE718;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem
+                                        Click="ContextPinHidden_Click"
+                                        Tag="{x:Bind}"
+                                        Text="Pin Always Hidden">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xED1A;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem
+                                        Click="ContextClearRule_Click"
+                                        IsEnabled="{x:Bind HasPinnedRule, Mode=OneWay}"
+                                        Tag="{x:Bind}"
+                                        Text="Clear Persistence Rule">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE894;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem
+                                        Click="ContextOpenLocation_Click"
+                                        IsEnabled="{x:Bind CanOpenFileLocation, Mode=OneWay}"
+                                        Tag="{x:Bind}"
+                                        Text="Open File Location">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE8B7;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem
+                                        Click="ContextCopyPath_Click"
+                                        Tag="{x:Bind}"
+                                        Text="Copy Executable Path">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE8C8;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem
+                                        Click="ContextDeleteEntry_Click"
+                                        Tag="{x:Bind}"
+                                        Text="Delete Registry Entry...">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE74D;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </Border.ContextFlyout>
+
+                            <StackPanel>
+                                <!-- Main Compact Row -->
+                                <Grid
+                                    Padding="12,9"
+                                    Background="Transparent"
+                                    ColumnDefinitions="Auto,*,Auto"
+                                    Tapped="CardHeader_Tapped">
+                                    <!-- 32x32 Icon Frame -->
+                                    <Border
+                                        Grid.Column="0"
+                                        Width="32"
+                                        Height="32"
+                                        VerticalAlignment="Center"
+                                        Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                        CornerRadius="7">
+                                        <Grid>
+                                            <Image
+                                                Width="20"
+                                                Height="20"
+                                                Source="{x:Bind IconSource, Mode=OneWay}"
+                                                Stretch="Uniform"
+                                                Visibility="{x:Bind HasIcon, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                            <FontIcon
+                                                FontSize="15"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                Glyph="&#xE756;"
+                                                Visibility="{x:Bind ShowFallbackIcon, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- App Identity Stack -->
+                                    <StackPanel
+                                        Grid.Column="1"
+                                        Margin="12,0,12,0"
+                                        VerticalAlignment="Center"
+                                        Spacing="2">
+                                        <Grid HorizontalAlignment="Left" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                            <TextBlock
+                                                Grid.Column="0"
+                                                FontSize="14"
+                                                FontWeight="SemiBold"
+                                                Text="{x:Bind AppName, Mode=OneWay}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <FontIcon
+                                                Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                FontSize="11"
+                                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                Glyph="&#xE718;"
+                                                ToolTipService.ToolTip="{x:Bind PinnedRuleLabel, Mode=OneWay}"
+                                                Visibility="{x:Bind HasPinnedRule, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                        </Grid>
+
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <TextBlock
+                                                VerticalAlignment="Center"
+                                                FontFamily="Cascadia Mono, Consolas"
+                                                FontSize="12"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                Text="{x:Bind ExeName, Mode=OneWay}"
+                                                TextTrimming="CharacterEllipsis"
+                                                Visibility="{x:Bind ExeName, Mode=OneWay, Converter={StaticResource StringNotEmptyToVisibilityConverter}}" />
+                                            <Border
+                                                Padding="5,1"
+                                                VerticalAlignment="Center"
+                                                Background="{x:Bind Status, Mode=OneWay, Converter={StaticResource StatusToBadgeBackgroundConverter}}"
+                                                CornerRadius="4"
+                                                Visibility="{x:Bind Status, Mode=OneWay, Converter={StaticResource StatusToBadgeVisibilityConverter}}">
+                                                <TextBlock
+                                                    FontSize="10.5"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{x:Bind Status, Mode=OneWay, Converter={StaticResource StatusToBadgeForegroundConverter}}"
+                                                    Text="{x:Bind StatusLabel, Mode=OneWay}" />
+                                            </Border>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- Right Status & Toggle Controls -->
+                                    <StackPanel
+                                        Grid.Column="2"
+                                        VerticalAlignment="Center"
+                                        Orientation="Horizontal"
+                                        Spacing="10">
+                                        <Ellipse
+                                            Width="8"
+                                            Height="8"
+                                            VerticalAlignment="Center"
+                                            Fill="{x:Bind Status, Mode=OneWay, Converter={StaticResource StatusToBrushConverter}}"
+                                            ToolTipService.ToolTip="{x:Bind StatusTooltip, Mode=OneWay}" />
+                                        <FontIcon
+                                            VerticalAlignment="Center"
+                                            FontSize="10"
+                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                            Glyph="{x:Bind IsExpanded, Mode=OneWay, Converter={StaticResource ChevronGlyphConverter}}" />
+                                        <ToggleSwitch
+                                            MinWidth="44"
+                                            MaxWidth="52"
+                                            Padding="0"
+                                            VerticalAlignment="Center"
+                                            IsOn="{x:Bind IsPromoted, Mode=TwoWay}"
+                                            OffContent=""
+                                            OnContent="" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Inline Expandable Details Drawer -->
+                                <Border
+                                    Padding="14,10,14,12"
+                                    Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                    BorderThickness="0,1,0,0"
+                                    CornerRadius="0,0,7,7"
+                                    Visibility="{x:Bind IsExpanded, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <StackPanel Spacing="10">
+                                        <Grid
+                                            ColumnDefinitions="108,*"
+                                            ColumnSpacing="10"
+                                            RowDefinitions="Auto,Auto,Auto,Auto"
+                                            RowSpacing="6">
+                                            <TextBlock
+                                                Grid.Row="0"
+                                                Grid.Column="0"
+                                                FontSize="12"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                Text="Path" />
+                                            <TextBlock
+                                                Grid.Row="0"
+                                                Grid.Column="1"
+                                                FontFamily="Cascadia Mono, Consolas"
+                                                FontSize="11.5"
+                                                IsTextSelectionEnabled="True"
+                                                Text="{x:Bind DisplayPath, Mode=OneWay}"
+                                                TextWrapping="Wrap" />
+
+                                            <TextBlock
+                                                Grid.Row="1"
+                                                Grid.Column="0"
+                                                FontSize="12"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                Text="Tooltip"
+                                                Visibility="{x:Bind HasTooltip, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                            <TextBlock
+                                                Grid.Row="1"
+                                                Grid.Column="1"
+                                                FontSize="12"
+                                                IsTextSelectionEnabled="True"
+                                                Text="{x:Bind InitialTooltip, Mode=OneWay}"
+                                                TextWrapping="Wrap"
+                                                Visibility="{x:Bind HasTooltip, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                                            <TextBlock
+                                                Grid.Row="2"
+                                                Grid.Column="0"
+                                                FontSize="12"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                Text="Registry Key" />
+                                            <StackPanel Grid.Row="2" Grid.Column="1" Spacing="2">
+                                                <TextBlock
+                                                    FontFamily="Cascadia Mono, Consolas"
+                                                    FontSize="11"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    IsTextSelectionEnabled="True"
+                                                    Text="{x:Bind SubKeyName, Mode=OneWay}"
+                                                    TextWrapping="Wrap" />
+                                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                                    <StackPanel
+                                                        Orientation="Horizontal"
+                                                        Visibility="{x:Bind IconGuid, Mode=OneWay, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
+                                                        <TextBlock
+                                                            FontFamily="Cascadia Mono, Consolas"
+                                                            FontSize="11"
+                                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                            Text="GUID: " />
+                                                        <TextBlock
+                                                            FontFamily="Cascadia Mono, Consolas"
+                                                            FontSize="11"
+                                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                            IsTextSelectionEnabled="True"
+                                                            Text="{x:Bind IconGuid, Mode=OneWay}" />
+                                                    </StackPanel>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock
+                                                            FontFamily="Cascadia Mono, Consolas"
+                                                            FontSize="11"
+                                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                            Text="UID: " />
+                                                        <TextBlock
+                                                            FontFamily="Cascadia Mono, Consolas"
+                                                            FontSize="11"
+                                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                            IsTextSelectionEnabled="True"
+                                                            Text="{x:Bind UidText, Mode=OneWay}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </StackPanel>
+
+                                            <TextBlock
+                                                Grid.Row="3"
+                                                Grid.Column="0"
+                                                FontSize="12"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                Text="Persistence Rule" />
+                                            <TextBlock
+                                                Grid.Row="3"
+                                                Grid.Column="1"
+                                                FontSize="12"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                Text="{x:Bind PinnedRuleLabel, Mode=OneWay}" />
+                                        </Grid>
+
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <StackPanel
+                                                Grid.Column="0"
+                                                Orientation="Horizontal"
+                                                Spacing="6">
+                                                <Button
+                                                    Padding="10,4"
+                                                    Click="OpenLocation_Click"
+                                                    Content="Open Location"
+                                                    FontSize="12"
+                                                    IsEnabled="{x:Bind CanOpenFileLocation, Mode=OneWay}"
+                                                    Tag="{x:Bind}" />
+                                                <Button
+                                                    Padding="10,4"
+                                                    Click="CopyPath_Click"
+                                                    Content="Copy Path"
+                                                    FontSize="12"
+                                                    Tag="{x:Bind}" />
+                                                <Button
+                                                    Padding="10,4"
+                                                    Click="PinShown_Click"
+                                                    Content="Pin Shown"
+                                                    FontSize="12"
+                                                    Tag="{x:Bind}" />
+                                                <Button
+                                                    Padding="10,4"
+                                                    Click="PinHidden_Click"
+                                                    Content="Pin Hidden"
+                                                    FontSize="12"
+                                                    Tag="{x:Bind}" />
+                                                <Button
+                                                    Padding="10,4"
+                                                    Click="ClearRule_Click"
+                                                    Content="Clear Rule"
+                                                    FontSize="12"
+                                                    IsEnabled="{x:Bind HasPinnedRule, Mode=OneWay}"
+                                                    Tag="{x:Bind}" />
+                                            </StackPanel>
+
+                                            <Button
+                                                Grid.Column="1"
+                                                Padding="10,4"
+                                                Click="DeleteEntry_Click"
+                                                FontSize="12"
+                                                Foreground="#DC2626"
+                                                Tag="{x:Bind}"
+                                                ToolTipService.ToolTip="Delete registry entry (auto-backup saved first)">
+                                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                                    <FontIcon FontSize="12" Glyph="&#xE74D;" />
+                                                    <TextBlock Text="Delete" />
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <!-- Empty State -->
+            <StackPanel
+                Padding="32"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="10"
+                Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <FontIcon
+                    FontSize="32"
+                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                    Glyph="&#xE721;" />
+                <TextBlock
+                    MaxWidth="380"
+                    FontSize="14"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind ViewModel.EmptyStateMessage, Mode=OneWay}"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap" />
+                <Button
+                    HorizontalAlignment="Center"
+                    Click="ClearFilters_Click"
+                    Content="Clear Filters" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Page>
