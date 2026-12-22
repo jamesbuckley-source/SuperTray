@@ -15,11 +15,11 @@ Modern minimal Windows 11 system tray icon manager built with WinUI 3 and C# (.N
 
 Download either the **MSIX** or **Portable** build for your architecture (`x64` or `ARM64`) from GitHub Actions / Releases.
 
-### Option 1: MSIX Package (Recommended)
+### Option 1: Slim MSIX Package (Recommended, ~1–3 MB)
 
 1. Extract `SuperTray-MSIX-<arch>.zip`.
 2. Double-click **`install-msix.cmd`** (or run `powershell -ExecutionPolicy Bypass -File .\install-msix.ps1`).
-3. Approve the UAC prompt if asked — this imports the signing certificate (`SuperTray.cer`) into `Cert:\LocalMachine\TrustedPeople` and installs the package via `Add-AppxPackage`.
+3. The installer automatically checks for **.NET 10 Runtime** and **Windows App Runtime 1.8**, installing either only if missing on your PC, trusts the signing certificate (`SuperTray.cer`), and installs the MSIX via `Add-AppxPackage`.
 4. Launch **SuperTray** from the Start menu.
 
 > **Why `install-msix.cmd` / `install-msix.ps1`?**  
