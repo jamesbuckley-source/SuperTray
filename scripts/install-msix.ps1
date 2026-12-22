@@ -20,7 +20,9 @@
 #>
 
 [CmdletBinding()]
-param()
+param(
+    [switch]$LaunchAfterInstall
+)
 
 $ErrorActionPreference = 'Stop'
 
@@ -258,3 +260,19 @@ catch {
 Write-Host ""
 Write-Host "SuperTray has been installed successfully!" -ForegroundColor Green
 Write-Host "You can launch SuperTray from the Windows Start menu." -ForegroundColor White
+
+if ($LaunchAfterInstall) {
+    try {
+        $pkg = Get-AppxPackage -Name 'SuperTray.App' | Select-Object -First 1
+        if ($pkg -and $pkg.PackageFamilyName) {
+            Write-Host "Launching SuperTray..." -ForegroundColor Cyan
+            Start-Process explorer.exe "shell:AppsFolder\$($pkg.PackageFamilyName)!App"
+        }
+        else {
+            Write-Warning "Installed package 'SuperTray.App' was not found for relaunch."
+        }
+    }
+    catch {
+        Write-Warning "Failed to relaunch SuperTray automatically: $($_.Exception.Message)"
+    }
+}

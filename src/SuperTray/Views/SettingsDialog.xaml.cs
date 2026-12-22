@@ -6,7 +6,7 @@ using SuperTray.ViewModels;
 namespace SuperTray.Views;
 
 /// <summary>
-/// Settings dialog configuring Background Guard, Auto-Rules, startup registration, appearance, and backups.
+/// Settings dialog configuring Background Guard, Auto-Rules, startup registration, appearance, backups, and updates.
 /// </summary>
 public sealed partial class SettingsDialog : ContentDialog
 {
@@ -17,6 +17,7 @@ public sealed partial class SettingsDialog : ContentDialog
     {
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         InitializeComponent();
+        Closed += OnDialogClosed;
     }
 
     public MainViewModel ViewModel { get; }
@@ -24,6 +25,9 @@ public sealed partial class SettingsDialog : ContentDialog
     private void OnDialogLoaded(object sender, RoutedEventArgs e)
     {
         _isLoaded = false;
+
+        ViewModel.PortableUpdateExitRequested -= OnPortableUpdateExitRequested;
+        ViewModel.PortableUpdateExitRequested += OnPortableUpdateExitRequested;
 
         _suppressStartupToggle = true;
         try
@@ -39,6 +43,23 @@ public sealed partial class SettingsDialog : ContentDialog
         SelectComboItemByTag(ThemeComboBox, ViewModel.ThemePreference.ToString());
 
         _isLoaded = true;
+    }
+
+    private void OnDialogClosed(ContentDialog sender, ContentDialogClosedEventArgs args)
+    {
+        ViewModel.PortableUpdateExitRequested -= OnPortableUpdateExitRequested;
+    }
+
+    private void OnPortableUpdateExitRequested(object? sender, EventArgs e)
+    {
+        if (DispatcherQueue is not null && !DispatcherQueue.HasThreadAccess)
+        {
+            DispatcherQueue.TryEnqueue(Hide);
+        }
+        else
+        {
+            Hide();
+        }
     }
 
     private void SettingToggle_Toggled(object sender, RoutedEventArgs e)

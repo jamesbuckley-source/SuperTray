@@ -44,6 +44,21 @@ public sealed class AppSettings
     public AppThemePreference Theme { get; set; } = AppThemePreference.System;
 
     /// <summary>
+    /// Gets or sets a value indicating whether automatic background update checks are enabled.
+    /// </summary>
+    public bool AutoCheckUpdatesEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the UTC timestamp of the last completed update check.
+    /// </summary>
+    public DateTimeOffset? LastUpdateCheckUtc { get; set; }
+
+    /// <summary>
+    /// Gets or sets a release tag or version string the user chose to skip.
+    /// </summary>
+    public string? SkippedUpdateVersion { get; set; }
+
+    /// <summary>
     /// Gets or sets the pinned visibility rules keyed by normalized executable key (case-insensitive).
     /// </summary>
     public Dictionary<string, VisibilityRule> VisibilityRules

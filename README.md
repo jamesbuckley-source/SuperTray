@@ -8,6 +8,16 @@ Modern minimal Windows 11 system tray icon manager built with WinUI 3 and C# (.N
 - **Direct system tray visibility management** for `NotifyIconSettings` (promote/show or hide tray icons without hunting through Windows Settings).
 - **Optional Startup integration** via Windows `StartupTask` (`SuperTrayStartupTask`, disabled by default).
 - **Available as both an MSIX package and a self-contained Portable ZIP**.
+- **Built-in GitHub Releases auto-updater** with daily checks, SHA-256 checksum verification, and one-click update support for both MSIX and Portable installs.
+
+---
+
+## Auto-Updates
+
+- SuperTray checks **GitHub Releases** automatically once a day (and can also be triggered manually from **Settings** or the **tray menu**).
+- Downloaded packages are verified against the release's `SHA256SUMS.txt` checksums before applying updates.
+- Updates are supported for both **MSIX** (via `install-msix.ps1 -LaunchAfterInstall`) and **Portable** installations.
+- Pushing a `v*` tag (e.g., `v1.1.0`) triggers the GitHub Actions workflow to build `x64` and `ARM64` MSIX/Portable ZIPs, generate `SHA256SUMS.txt`, and automatically publish a new GitHub Release.
 
 ---
 

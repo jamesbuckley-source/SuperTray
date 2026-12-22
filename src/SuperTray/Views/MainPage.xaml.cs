@@ -31,6 +31,7 @@ public sealed partial class MainPage : Page
         RestoreWindowCommand = new RelayCommand(RestoreFromTray);
         CleanStaleFromTrayCommand = new AsyncRelayCommand(CleanStaleFromTrayAsync);
         ToggleBackgroundGuardCommand = new RelayCommand(ToggleBackgroundGuard);
+        CheckForUpdatesFromTrayCommand = new AsyncRelayCommand(CheckForUpdatesFromTrayAsync);
         ExitApplicationCommand = new RelayCommand(RequestExit);
 
         InitializeComponent();
@@ -43,6 +44,7 @@ public sealed partial class MainPage : Page
     public IRelayCommand RestoreWindowCommand { get; }
     public IAsyncRelayCommand CleanStaleFromTrayCommand { get; }
     public IRelayCommand ToggleBackgroundGuardCommand { get; }
+    public IAsyncRelayCommand CheckForUpdatesFromTrayCommand { get; }
     public IRelayCommand ExitApplicationCommand { get; }
 
     public void AttachWindow(MainWindow ownerWindow, MainViewModel viewModel)
@@ -61,6 +63,9 @@ public sealed partial class MainPage : Page
 
         ViewModel.BackgroundModeChanged -= OnViewModelBackgroundModeChanged;
         ViewModel.BackgroundModeChanged += OnViewModelBackgroundModeChanged;
+
+        ViewModel.PortableUpdateExitRequested -= OnPortableUpdateExitRequested;
+        ViewModel.PortableUpdateExitRequested += OnPortableUpdateExitRequested;
 
         ActualThemeChanged -= OnPageActualThemeChanged;
         ActualThemeChanged += OnPageActualThemeChanged;
@@ -152,6 +157,7 @@ public sealed partial class MainPage : Page
         {
             ViewModel.ThemeChanged -= OnViewModelThemeChanged;
             ViewModel.BackgroundModeChanged -= OnViewModelBackgroundModeChanged;
+            ViewModel.PortableUpdateExitRequested -= OnPortableUpdateExitRequested;
             ViewModel.Dispose();
         }
 
@@ -260,6 +266,18 @@ public sealed partial class MainPage : Page
         UpdateTrayIconVisibility(enabled);
     }
 
+    private void OnPortableUpdateExitRequested(object? sender, EventArgs e)
+    {
+        if (DispatcherQueue is not null && !DispatcherQueue.HasThreadAccess)
+        {
+            DispatcherQueue.TryEnqueue(RequestExit);
+        }
+        else
+        {
+            RequestExit();
+        }
+    }
+
     private void OnPageActualThemeChanged(FrameworkElement sender, object args)
     {
         _ownerWindow?.UpdateTitleBarCaptionColors(ActualTheme == ElementTheme.Dark);
@@ -280,6 +298,23 @@ public sealed partial class MainPage : Page
         if (ViewModel is not null)
         {
             await ViewModel.CleanStaleEntriesCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async Task CheckForUpdatesFromTrayAsync()
+    {
+        _ownerWindow?.RestoreFromTray();
+        if (ViewModel is not null)
+        {
+            await ViewModel.CheckForUpdatesCoreAsync(isManual: true);
+        }
+    }
+
+    private void UpdateInfoBar_CloseButtonClick(InfoBar sender, object args)
+    {
+        if (ViewModel is not null && !ViewModel.IsDownloadingUpdate)
+        {
+            ViewModel.SkipAvailableUpdate();
         }
     }
 
