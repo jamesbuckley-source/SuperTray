@@ -1,0 +1,33 @@
+# Build results
+bin/
+obj/
+AppPackages/
+BundleArtifacts/
+artifacts/
+*.msix
+*.msixbundle
+*.appx
+*.appxbundle
+*.cer
+*.pfx
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+
+# JetBrains / VS Code
+.idea/
+.vscode/
+
+# Test results
+TestResults/
+coverage/
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

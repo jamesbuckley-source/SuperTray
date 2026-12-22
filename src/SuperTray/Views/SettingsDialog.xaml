@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="SuperTray.Views.SettingsDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Settings"
+    CloseButtonText="Done"
+    DefaultButton="Close"
+    Loaded="OnDialogLoaded">
+
+    <ScrollViewer
+        MaxHeight="520"
+        MinWidth="440"
+        Padding="0,4,12,4"
+        VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="16">
+
+            <!-- Background Guard -->
+            <StackPanel Spacing="8">
+                <TextBlock
+                    FontSize="12"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="BACKGROUND GUARD" />
+
+                <Border
+                    Padding="14,12"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock FontSize="13.5" FontWeight="Medium" Text="Background Mode" />
+                                <TextBlock
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="Monitor registry changes and enforce pinned rules &amp; Safe Mode policies automatically."
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                MinWidth="0"
+                                IsOn="{x:Bind ViewModel.BackgroundModeEnabled, Mode=TwoWay}"
+                                OffContent=""
+                                OnContent=""
+                                Toggled="SettingToggle_Toggled"
+                                VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock FontSize="13.5" FontWeight="Medium" Text="Minimize to system tray on close" />
+                                <TextBlock
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="Keep SuperTray running in the notification area when closing the window."
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                MinWidth="0"
+                                IsEnabled="{x:Bind ViewModel.BackgroundModeEnabled, Mode=OneWay}"
+                                IsOn="{x:Bind ViewModel.MinimizeToTrayOnClose, Mode=TwoWay}"
+                                OffContent=""
+                                OnContent=""
+                                Toggled="SettingToggle_Toggled"
+                                VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock FontSize="13.5" FontWeight="Medium" Text="Run SuperTray at Windows startup" />
+                                <TextBlock
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="Start minimized in the background when you sign in to Windows."
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ToggleSwitch
+                                x:Name="RunAtStartupSwitch"
+                                Grid.Column="1"
+                                MinWidth="0"
+                                OffContent=""
+                                OnContent=""
+                                Toggled="RunAtStartupSwitch_Toggled"
+                                VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- Auto-Rules -->
+            <StackPanel Spacing="8">
+                <TextBlock
+                    FontSize="12"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="AUTO-RULES" />
+
+                <Border
+                    Padding="14,12"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock FontSize="13.5" FontWeight="Medium" Text="Pin/Hide persistence across app updates" />
+                                <TextBlock
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="Re-apply your preferred visibility when an app updates or changes paths."
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                MinWidth="0"
+                                IsOn="{x:Bind ViewModel.PinHidePersistenceEnabled, Mode=TwoWay}"
+                                OffContent=""
+                                OnContent=""
+                                Toggled="SettingToggle_Toggled"
+                                VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                VerticalAlignment="Center">
+                                <Run Text="{x:Bind ViewModel.SavedRuleCount, Mode=OneWay}" />
+                                <Run Text=" saved persistence rule(s)" />
+                            </TextBlock>
+                            <Button
+                                Grid.Column="1"
+                                Padding="10,4"
+                                Command="{x:Bind ViewModel.ClearAllRulesCommand}"
+                                Content="Clear All Rules"
+                                FontSize="12" />
+                        </Grid>
+
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock FontSize="13.5" FontWeight="Medium" Text="Default action for newly detected icons" />
+                                <TextBlock
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="Applied to newly discovered tray icons when Background Mode is active."
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ComboBox
+                                x:Name="NewIconPolicyComboBox"
+                                Grid.Column="1"
+                                MinWidth="156"
+                                SelectionChanged="NewIconPolicyComboBox_SelectionChanged"
+                                VerticalAlignment="Center">
+                                <ComboBoxItem Content="Windows Default" Tag="WindowsDefault" />
+                                <ComboBoxItem Content="Auto-Show All New" Tag="AutoShow" />
+                                <ComboBoxItem Content="Auto-Hide All New" Tag="AutoHide" />
+                            </ComboBox>
+                        </Grid>
+
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock FontSize="13.5" FontWeight="Medium" Text="Auto-clean stale entries (Safe Mode)" />
+                                <TextBlock
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="Only removes entries whose .exe is missing on a ready fixed local drive. Network, removable, and Windows/Store entries are protected, and a JSON backup is saved first."
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                MinWidth="0"
+                                IsOn="{x:Bind ViewModel.AutoCleanStaleEnabled, Mode=TwoWay}"
+                                OffContent=""
+                                OnContent=""
+                                Toggled="SettingToggle_Toggled"
+                                VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- Appearance & Backups -->
+            <StackPanel Spacing="8">
+                <TextBlock
+                    FontSize="12"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="APPEARANCE &amp; BACKUPS" />
+
+                <Border
+                    Padding="14,12"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock FontSize="13.5" FontWeight="Medium" Text="Theme" />
+                                <TextBlock
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="Choose how SuperTray appears." />
+                            </StackPanel>
+                            <ComboBox
+                                x:Name="ThemeComboBox"
+                                Grid.Column="1"
+                                MinWidth="156"
+                                SelectionChanged="ThemeComboBox_SelectionChanged"
+                                VerticalAlignment="Center">
+                                <ComboBoxItem Content="Follow Windows" Tag="System" />
+                                <ComboBoxItem Content="Light" Tag="Light" />
+                                <ComboBoxItem Content="Dark" Tag="Dark" />
+                            </ComboBox>
+                        </Grid>
+
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock FontSize="13.5" FontWeight="Medium" Text="Auto-Backups" />
+                                <TextBlock
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                                    <Run Text="{x:Bind ViewModel.AutoBackupCount, Mode=OneWay}" />
+                                    <Run Text=" saved backup(s) stored locally" />
+                                </TextBlock>
+                            </StackPanel>
+                            <Button
+                                Grid.Column="1"
+                                Padding="10,5"
+                                Click="OpenBackupsFolder_Click"
+                                Content="Open Backups Folder"
+                                FontSize="12"
+                                VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>
