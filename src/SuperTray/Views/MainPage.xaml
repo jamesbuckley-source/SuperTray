@@ -18,7 +18,7 @@
             ToolTipText="SuperTray"
             Visibility="Visible">
             <tb:TaskbarIcon.ContextFlyout>
-                <MenuFlyout>
+                <MenuFlyout x:Name="TrayContextFlyout">
                     <MenuFlyoutItem Command="{x:Bind RestoreWindowCommand}" Text="Open SuperTray">
                         <MenuFlyoutItem.Icon>
                             <FontIcon Glyph="&#xE8A7;" />
