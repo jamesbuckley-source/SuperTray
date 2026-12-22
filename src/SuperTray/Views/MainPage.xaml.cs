@@ -10,6 +10,7 @@ using SuperTray.Services;
 using SuperTray.ViewModels;
 using Windows.Storage;
 using Windows.Storage.Pickers;
+using Windows.UI.ViewManagement;
 using WinRT.Interop;
 
 namespace SuperTray.Views;
@@ -19,6 +20,8 @@ namespace SuperTray.Views;
 /// </summary>
 public sealed partial class MainPage : Page
 {
+    private readonly UISettings _uiSettings = new();
+
     private MainWindow? _ownerWindow;
     private bool _trayIconCreated;
     private bool _isSyncingSortCombo;
@@ -48,6 +51,10 @@ public sealed partial class MainPage : Page
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
 
         LoadLocalImageAssets();
+        UpdateTrayContextMenuSizing();
+
+        _uiSettings.TextScaleFactorChanged -= OnTextScaleFactorChanged;
+        _uiSettings.TextScaleFactorChanged += OnTextScaleFactorChanged;
 
         ViewModel.ThemeChanged -= OnViewModelThemeChanged;
         ViewModel.ThemeChanged += OnViewModelThemeChanged;
@@ -139,6 +146,8 @@ public sealed partial class MainPage : Page
 
     public void Cleanup()
     {
+        _uiSettings.TextScaleFactorChanged -= OnTextScaleFactorChanged;
+
         if (ViewModel is not null)
         {
             ViewModel.ThemeChanged -= OnViewModelThemeChanged;
@@ -148,6 +157,53 @@ public sealed partial class MainPage : Page
 
         ActualThemeChanged -= OnPageActualThemeChanged;
         DisposeTrayIcon();
+    }
+
+    private void OnTextScaleFactorChanged(UISettings sender, object args)
+    {
+        DispatcherQueue?.TryEnqueue(UpdateTrayContextMenuSizing);
+    }
+
+    private void UpdateTrayContextMenuSizing()
+    {
+        try
+        {
+            double textScale = Math.Max(1.0, _uiSettings.TextScaleFactor);
+            int longestChars = 0;
+
+            foreach (MenuFlyoutItemBase itemBase in TrayContextFlyout.Items)
+            {
+                if (itemBase is MenuFlyoutItem item && !string.IsNullOrEmpty(item.Text))
+                {
+                    longestChars = Math.Max(longestChars, item.Text.Length);
+                }
+            }
+
+            // H.NotifyIcon's SecondWindow host sizes from initial MenuFlyoutItem.DesiredSize before
+            // Windows TextScaleFactor expansion is reflected; explicitly scale MinWidth/MinHeight and
+            // raise MenuFlyoutPresenter MaxWidth so zoomed system text never clips.
+            double targetWidth = Math.Ceiling(Math.Max(240.0, longestChars * 8.5 + 76.0) * textScale);
+            double targetItemHeight = Math.Ceiling(36.0 * textScale);
+            double maxWidth = Math.Max(targetWidth + 80.0, 800.0);
+
+            foreach (MenuFlyoutItemBase itemBase in TrayContextFlyout.Items)
+            {
+                if (itemBase is MenuFlyoutItem item)
+                {
+                    item.MinWidth = targetWidth;
+                    item.MinHeight = targetItemHeight;
+                }
+            }
+
+            var presenterStyle = new Style(typeof(MenuFlyoutPresenter));
+            presenterStyle.Setters.Add(new Setter(MinWidthProperty, targetWidth));
+            presenterStyle.Setters.Add(new Setter(MaxWidthProperty, maxWidth));
+            TrayContextFlyout.MenuFlyoutPresenterStyle = presenterStyle;
+        }
+        catch
+        {
+            // Ignore sizing errors if UISettings or flyout is unavailable.
+        }
     }
 
     private void LoadLocalImageAssets()
