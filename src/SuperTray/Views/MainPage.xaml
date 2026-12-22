@@ -271,7 +271,7 @@
                             FontSize="12"
                             SelectionChanged="SortComboBox_SelectionChanged"
                             ToolTipService.ToolTip="Sort order">
-                            <ComboBoxItem Content="Name A–Z" IsSelected="True" Tag="AppNameAsc" />
+                            <ComboBoxItem Content="Name A–Z" Tag="AppNameAsc" />
                             <ComboBoxItem Content="Shown first" Tag="ShownFirst" />
                             <ComboBoxItem Content="Running first" Tag="RunningFirst" />
                             <ComboBoxItem Content="Exe A–Z" Tag="ExeNameAsc" />

@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using SuperTray.Core.Models;
+using SuperTray.Services;
 using SuperTray.ViewModels;
 using Windows.Storage;
 using Windows.Storage.Pickers;
@@ -51,6 +52,9 @@ public sealed partial class MainPage : Page
         ViewModel.ThemeChanged -= OnViewModelThemeChanged;
         ViewModel.ThemeChanged += OnViewModelThemeChanged;
 
+        ViewModel.BackgroundModeChanged -= OnViewModelBackgroundModeChanged;
+        ViewModel.BackgroundModeChanged += OnViewModelBackgroundModeChanged;
+
         ActualThemeChanged -= OnPageActualThemeChanged;
         ActualThemeChanged += OnPageActualThemeChanged;
 
@@ -62,6 +66,7 @@ public sealed partial class MainPage : Page
         await ViewModel.InitializeAsync(DispatcherQueue);
         ApplyTheme(ViewModel.ThemePreference);
         SyncSortComboSelection();
+        UpdateTrayIconVisibility(ViewModel.BackgroundModeEnabled);
     }
 
     public void EnsureTrayIconCreated()
@@ -84,10 +89,40 @@ public sealed partial class MainPage : Page
         }
     }
 
+    public void UpdateTrayIconVisibility(bool backgroundGuardEnabled)
+    {
+        try
+        {
+            ShowTrayIcon();
+            TrayIcon.ToolTipText = backgroundGuardEnabled
+                ? "SuperTray — Background Guard Active"
+                : "SuperTray";
+        }
+        catch
+        {
+            // Ignore tray icon update errors if shell is unavailable.
+        }
+    }
+
     public void ShowTrayIcon()
     {
-        EnsureTrayIconCreated();
-        TrayIcon.Visibility = Visibility.Visible;
+        if (!_trayIconCreated && !TrayIcon.IsCreated)
+        {
+            try
+            {
+                TrayIcon.Visibility = Visibility.Visible;
+                TrayIcon.ForceCreate(enablesEfficiencyMode: false);
+                _trayIconCreated = true;
+            }
+            catch
+            {
+                // Ignore deferred creation failures.
+            }
+        }
+        else
+        {
+            TrayIcon.Visibility = Visibility.Visible;
+        }
     }
 
     public void DisposeTrayIcon()
@@ -107,6 +142,7 @@ public sealed partial class MainPage : Page
         if (ViewModel is not null)
         {
             ViewModel.ThemeChanged -= OnViewModelThemeChanged;
+            ViewModel.BackgroundModeChanged -= OnViewModelBackgroundModeChanged;
             ViewModel.Dispose();
         }
 
@@ -116,19 +152,33 @@ public sealed partial class MainPage : Page
 
     private void LoadLocalImageAssets()
     {
-        string logoPath = Path.Combine(
-            AppContext.BaseDirectory,
-            "Assets",
-            "Square44x44Logo.targetsize-24_altform-unplated.png");
-        if (File.Exists(logoPath))
+        try
         {
-            TitleBarIconImage.Source = new BitmapImage(new Uri(logoPath));
-        }
+            if (PackageEnvironment.IsPackaged())
+            {
+                TitleBarIconImage.Source = new BitmapImage(new Uri("ms-appx:///Assets/Square44x44Logo.targetsize-24_altform-unplated.png"));
+                TrayIcon.IconSource = new BitmapImage(new Uri("ms-appx:///Assets/AppIcon.ico"));
+                return;
+            }
 
-        string trayIcoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
-        if (File.Exists(trayIcoPath))
+            string logoPath = Path.Combine(
+                AppContext.BaseDirectory,
+                "Assets",
+                "Square44x44Logo.targetsize-24_altform-unplated.png");
+            if (File.Exists(logoPath))
+            {
+                TitleBarIconImage.Source = new BitmapImage(new Uri(logoPath));
+            }
+
+            string trayIcoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+            if (File.Exists(trayIcoPath))
+            {
+                TrayIcon.IconSource = new BitmapImage(new Uri(trayIcoPath));
+            }
+        }
+        catch
         {
-            TrayIcon.IconSource = new BitmapImage(new Uri(trayIcoPath));
+            // Ignore asset load errors if icon files are unavailable.
         }
     }
 
@@ -149,6 +199,11 @@ public sealed partial class MainPage : Page
         ApplyTheme(theme);
     }
 
+    private void OnViewModelBackgroundModeChanged(object? sender, bool enabled)
+    {
+        UpdateTrayIconVisibility(enabled);
+    }
+
     private void OnPageActualThemeChanged(FrameworkElement sender, object args)
     {
         _ownerWindow?.UpdateTitleBarCaptionColors(ActualTheme == ElementTheme.Dark);
@@ -166,17 +221,30 @@ public sealed partial class MainPage : Page
 
     private async Task CleanStaleFromTrayAsync()
     {
-        await ViewModel.CleanStaleEntriesCommand.ExecuteAsync(null);
+        if (ViewModel is not null)
+        {
+            await ViewModel.CleanStaleEntriesCommand.ExecuteAsync(null);
+        }
     }
 
     private void ToggleBackgroundGuard()
     {
+        if (ViewModel is null)
+        {
+            return;
+        }
+
         ViewModel.BackgroundModeEnabled = !ViewModel.BackgroundModeEnabled;
         ViewModel.SaveSettings();
     }
 
     private void SyncSortComboSelection()
     {
+        if (ViewModel is null)
+        {
+            return;
+        }
+
         _isSyncingSortCombo = true;
         try
         {
@@ -199,7 +267,7 @@ public sealed partial class MainPage : Page
 
     private void SortComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_isSyncingSortCombo)
+        if (_isSyncingSortCombo || ViewModel is null)
         {
             return;
         }
