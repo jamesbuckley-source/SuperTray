@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using SuperTray.Core.Models;
+using SuperTray.Services;
 using SuperTray.ViewModels;
 using Windows.Storage;
 using Windows.Storage.Pickers;
@@ -70,11 +71,6 @@ public sealed partial class MainPage : Page
 
     public void EnsureTrayIconCreated()
     {
-        if (ViewModel is null || !ViewModel.BackgroundModeEnabled)
-        {
-            return;
-        }
-
         if (_trayIconCreated || TrayIcon.IsCreated)
         {
             _trayIconCreated = true;
@@ -93,22 +89,18 @@ public sealed partial class MainPage : Page
         }
     }
 
-    public void UpdateTrayIconVisibility(bool enabled)
+    public void UpdateTrayIconVisibility(bool backgroundGuardEnabled)
     {
         try
         {
-            if (enabled)
-            {
-                ShowTrayIcon();
-            }
-            else
-            {
-                TrayIcon.Visibility = Visibility.Collapsed;
-            }
+            ShowTrayIcon();
+            TrayIcon.ToolTipText = backgroundGuardEnabled
+                ? "SuperTray — Background Guard Active"
+                : "SuperTray";
         }
         catch
         {
-            // Ignore tray icon visibility update errors if shell is unavailable.
+            // Ignore tray icon update errors if shell is unavailable.
         }
     }
 
@@ -160,19 +152,33 @@ public sealed partial class MainPage : Page
 
     private void LoadLocalImageAssets()
     {
-        string logoPath = Path.Combine(
-            AppContext.BaseDirectory,
-            "Assets",
-            "Square44x44Logo.targetsize-24_altform-unplated.png");
-        if (File.Exists(logoPath))
+        try
         {
-            TitleBarIconImage.Source = new BitmapImage(new Uri(logoPath));
-        }
+            if (PackageEnvironment.IsPackaged())
+            {
+                TitleBarIconImage.Source = new BitmapImage(new Uri("ms-appx:///Assets/Square44x44Logo.targetsize-24_altform-unplated.png"));
+                TrayIcon.IconSource = new BitmapImage(new Uri("ms-appx:///Assets/AppIcon.ico"));
+                return;
+            }
 
-        string trayIcoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
-        if (File.Exists(trayIcoPath))
+            string logoPath = Path.Combine(
+                AppContext.BaseDirectory,
+                "Assets",
+                "Square44x44Logo.targetsize-24_altform-unplated.png");
+            if (File.Exists(logoPath))
+            {
+                TitleBarIconImage.Source = new BitmapImage(new Uri(logoPath));
+            }
+
+            string trayIcoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+            if (File.Exists(trayIcoPath))
+            {
+                TrayIcon.IconSource = new BitmapImage(new Uri(trayIcoPath));
+            }
+        }
+        catch
         {
-            TrayIcon.IconSource = new BitmapImage(new Uri(trayIcoPath));
+            // Ignore asset load errors if icon files are unavailable.
         }
     }
 

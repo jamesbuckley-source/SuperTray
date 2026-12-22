@@ -16,7 +16,7 @@
             LeftClickCommand="{x:Bind RestoreWindowCommand}"
             NoLeftClickDelay="True"
             ToolTipText="SuperTray"
-            Visibility="Collapsed">
+            Visibility="Visible">
             <tb:TaskbarIcon.ContextFlyout>
                 <MenuFlyout>
                     <MenuFlyoutItem Command="{x:Bind RestoreWindowCommand}" Text="Open SuperTray">
