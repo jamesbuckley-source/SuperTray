@@ -2,6 +2,17 @@
 
 Modern minimal Windows 11 system tray icon manager built with WinUI 3 and C# (.NET 10 LTS).
 
+## Direct Downloads (Latest Release)
+
+| Package | Architecture | Size | Notes |
+| --- | --- | --- | --- |
+| [**SuperTray-MSIX-x64.zip**](https://github.com/jamesbuckley-source/SuperTray/releases/latest/download/SuperTray-MSIX-x64.zip) | Windows 11 x64 | ~11.5 MB | **Recommended** — slim MSIX + `install-msix.cmd` (auto-installs missing runtimes) |
+| [**SuperTray-MSIX-ARM64.zip**](https://github.com/jamesbuckley-source/SuperTray/releases/latest/download/SuperTray-MSIX-ARM64.zip) | Windows 11 ARM64 | ~11.5 MB | Slim MSIX + `install-msix.cmd` (auto-installs missing runtimes) |
+| [**SuperTray-Portable-x64.zip**](https://github.com/jamesbuckley-source/SuperTray/releases/latest/download/SuperTray-Portable-x64.zip) | Windows 11 x64 | ~86 MB | Self-contained — extract & run `SuperTray.exe` with no install |
+| [**SuperTray-Portable-ARM64.zip**](https://github.com/jamesbuckley-source/SuperTray/releases/latest/download/SuperTray-Portable-ARM64.zip) | Windows 11 ARM64 | ~83 MB | Self-contained — extract & run `SuperTray.exe` with no install |
+
+Browse release notes on the [**Latest Release**](https://github.com/jamesbuckley-source/SuperTray/releases/latest) page or verify integrity with [**SHA256SUMS.txt**](https://github.com/jamesbuckley-source/SuperTray/releases/latest/download/SHA256SUMS.txt).
+
 ## Features
 
 - **Clean WinUI 3 interface** designed for Windows 11 (x64 & ARM64).
@@ -23,11 +34,11 @@ Modern minimal Windows 11 system tray icon manager built with WinUI 3 and C# (.N
 
 ## Installation
 
-Download either the **MSIX** or **Portable** build for your architecture (`x64` or `ARM64`) from GitHub Actions / Releases.
+Download the **MSIX** or **Portable** build for your architecture (`x64` or `ARM64`) from the [Direct Downloads](#direct-downloads-latest-release) table above or the [Latest Release](https://github.com/jamesbuckley-source/SuperTray/releases/latest) page.
 
-### Option 1: Slim MSIX Package (Recommended, ~1–3 MB)
+### Option 1: Slim MSIX Package (Recommended, ~11.5 MB)
 
-1. Extract `SuperTray-MSIX-<arch>.zip`.
+1. Download [**SuperTray-MSIX-x64.zip**](https://github.com/jamesbuckley-source/SuperTray/releases/latest/download/SuperTray-MSIX-x64.zip) (or [**ARM64**](https://github.com/jamesbuckley-source/SuperTray/releases/latest/download/SuperTray-MSIX-ARM64.zip)) and extract it.
 2. Double-click **`install-msix.cmd`** (or run `powershell -ExecutionPolicy Bypass -File .\install-msix.ps1`).
 3. The installer automatically checks for **.NET 10 Runtime** and **Windows App Runtime 1.8**, installing either only if missing on your PC, trusts the signing certificate (`SuperTray.cer`), and installs the MSIX via `Add-AppxPackage`.
 4. Launch **SuperTray** from the Start menu.
@@ -37,7 +48,7 @@ Download either the **MSIX** or **Portable** build for your architecture (`x64` 
 
 ### Option 2: Portable Unpackaged ZIP
 
-1. Extract `SuperTray-Portable-<arch>.zip` to any folder.
+1. Download [**SuperTray-Portable-x64.zip**](https://github.com/jamesbuckley-source/SuperTray/releases/latest/download/SuperTray-Portable-x64.zip) (or [**ARM64**](https://github.com/jamesbuckley-source/SuperTray/releases/latest/download/SuperTray-Portable-ARM64.zip)) and extract it to any folder.
 2. Run **`SuperTray.exe`** directly — no installation, certificate trust, or .NET / Windows App SDK runtime pre-install required (`WindowsAppSDKSelfContained=true` and `SelfContained=true`).
 
 ---
